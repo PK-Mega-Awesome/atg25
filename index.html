@@ -1,0 +1,280 @@
+
+<!doctype html><html lang="en"><head>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b0d10">
+<link rel="icon" href="icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATG 2025 — Grid + Notes (colours)</title>
+<style>
+:root{--bg:#0b0d10;--fg:#e8eef6;--muted:#a9b3c1;--card:#121722;--border:#1f2630;--accent:#8cd8ff;}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,Segoe UI,Roboto,Arial}
+header{position:sticky;top:0;z-index:20;background:rgba(11,13,16,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+.wrap{max-width:100%;margin:0 auto;padding:12px 14px}
+h1{margin:0;font-size:18px}
+.selector{display:flex;gap:8px;margin-top:8px}
+.selector button{flex:1;padding:10px 12px;border-radius:12px;border:1px solid #2a3340;background:#111722;color:var(--fg);font-weight:600}
+.selector button.active{outline:2px solid var(--accent);background:#0f2230}
+main{max-width:100%;margin:10px auto;padding:0 14px}
+.gridwrap{border:1px solid var(--border);border-radius:14px;background:var(--card);box-shadow:0 6px 24px rgba(0,0,0,.3);overflow-y:auto;}
+.grid{display:grid;grid-template-columns: 68px repeat(var(--cols), 1fr);}
+.timecol{position:relative;border-right:1px solid var(--border);background:#0f1420}
+.stagecol{position:relative;border-right:1px solid var(--border);}
+.stagehead{position:sticky;top:0;background:#0f1420;border-bottom:1px solid var(--border);padding:8px 6px;text-align:center;font-weight:700;z-index:5;font-size:12px}
+.hour{position:absolute;left:0;right:0;height:0;border-top:1px dashed #2a3340}
+.hourlabel{position:absolute;left:6px;top: -9px;font-size:11px;color:var(--muted);background:#0f1420;padding:0 4px}
+.block{border:2px solid var(--accent);position:absolute;left:6px;right:6px;border-radius:10px;background:#152235;border:1px solid #26425b;color:var(--fg);padding:8px;line-height:1.2;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+.block .name{font-weight:700;font-size:13px}
+.block .time{font-size:12px;color:#d5dbe6;margin-top:2px}
+.block.muted{opacity:.45;filter:grayscale(.3)}
+.legend{font-size:12px;color:var(--muted)}
+.btn{padding:10px 12px;border-radius:10px;border:1px solid #2a3340;background:#111722;color:var(--fg);font-weight:600}
+dialog{border:2px solid var(--accent);border:none;border-radius:16px;padding:0;background:#0d121a;color:var(--fg);width:min(92vw,640px)}
+dialog::backdrop{background:rgba(3,6,10,.28);backdrop-filter:blur(1px)}
+.modal-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:center}
+.modal-head h2{margin:0;font-size:18px}
+.modal-body{padding:14px 16px;line-height:1.5;font-size:15px;white-space:pre-wrap}
+.modal-actions{padding:12px 16px;display:flex;justify-content:flex-end;border-top:1px solid var(--border)}
+
+/* 300ms slide/fade-in for the review popup */
+@keyframes noteIn750 {
+  from { transform: translateY(12px) scale(0.98); opacity: 0; }
+  to   { transform: translateY(0) scale(1); opacity: 1; }
+}
+dialog[open] { animation: noteIn750 750ms cubic-bezier(.2,.8,.2,1); }
+
+</style></head>
+<body>
+<header><div class="wrap">
+  <h1>ArcTanGent 2025 — Clash grid with notes</h1>
+  <div class="selector" id="selector"></div>
+  <div class="legend">Tap a block to see your review. Colours match your Clashfinder highlights.</div>
+</div></header>
+<main><div class="gridwrap"><div id="grid" class="grid"></div></div></main>
+
+<dialog id="noteDialog" aria-labelledby="noteTitle">
+  <div class="modal-head"><h2 id="noteTitle">Band</h2></div>
+  <div class="modal-body" id="noteBody">Note</div>
+  <div class="modal-actions"><button class="btn" onclick="closeDialog()">Close</button></div>
+</dialog>
+
+<script>
+const DATA = {"stages": ["Arc Stage", "Yohkai Stage", "Bixler Stage", "PX3 Stage"], "days": {"Wednesday": {"min": 780, "max": 1440, "stages": {"Arc Stage": [{"name": "Wardruna", "start": "21:15", "end": "23:00", "hls": ["3"]}], "Yohkai Stage": [{"name": "Sans Froid", "start": "13:00", "end": "13:30", "hls": []}, {"name": "HYOM", "start": "14:10", "end": "14:40", "hls": ["1"]}, {"name": "Healthy Living", "start": "15:25", "end": "16:00", "hls": ["3"]}, {"name": "Year of No Light", "start": "16:45", "end": "17:30", "hls": ["2"]}, {"name": "Kalandra", "start": "18:20", "end": "19:05", "hls": ["3"]}, {"name": "Slift", "start": "20:00", "end": "21:00", "hls": ["1"]}, {"name": "AK/DK (live silent disco)", "start": "23:10", "end": "00:00", "hls": ["2"]}], "Bixler Stage": [], "PX3 Stage": [{"name": "Thank", "start": "13:35", "end": "14:05", "hls": []}, {"name": "God Alone", "start": "14:45", "end": "15:20", "hls": ["2"]}, {"name": "Underdark", "start": "16:05", "end": "16:40", "hls": ["2"]}, {"name": "Colossal Squid", "start": "17:35", "end": "18:15", "hls": ["1"]}, {"name": "Teeth Of The Sea", "start": "19:10", "end": "19:55", "hls": ["1"]}]}}, "Thursday": {"min": 660, "max": 1440, "stages": {"Arc Stage": [{"name": "Lost in Kiev", "start": "11:00", "end": "11:30", "hls": ["2"]}, {"name": "Drongo", "start": "12:10", "end": "12:40", "hls": ["3"]}, {"name": "REZN", "start": "13:20", "end": "13:50", "hls": ["1", "3"]}, {"name": "We Lost the Sea", "start": "14:30", "end": "15:15", "hls": ["3"]}, {"name": "The Fall of Troy", "start": "15:55", "end": "16:45", "hls": ["1"]}, {"name": "Melvins", "start": "17:40", "end": "18:30", "hls": ["1", "3"]}, {"name": "Leprous", "start": "19:30", "end": "20:20", "hls": ["2"]}, {"name": "Godspeed You! Black Emperor", "start": "21:20", "end": "23:00", "hls": ["3"]}], "Yohkai Stage": [{"name": "The Sad Season", "start": "11:35", "end": "12:05", "hls": ["2"]}, {"name": "Ni", "start": "12:45", "end": "13:15", "hls": ["1", "3"]}, {"name": "Pothamus", "start": "13:55", "end": "14:25", "hls": ["3"]}, {"name": "Lowen", "start": "15:20", "end": "15:50", "hls": ["1"]}, {"name": "Pelican", "start": "16:50", "end": "17:35", "hls": ["1"]}, {"name": "Kylesa", "start": "18:35", "end": "19:25", "hls": ["1"]}, {"name": "Arab Strap", "start": "20:25", "end": "21:15", "hls": ["3"]}, {"name": "Yard (live silent disco)", "start": "23:10", "end": "00:00", "hls": ["2"]}], "Bixler Stage": [{"name": "The Grey", "start": "11:35", "end": "12:05", "hls": ["3"]}, {"name": "Maud the Moth", "start": "12:45", "end": "13:15", "hls": ["1", "3"]}, {"name": "Horrendous", "start": "13:55", "end": "14:25", "hls": ["1"]}, {"name": "snooze", "start": "15:20", "end": "15:50", "hls": ["3"]}, {"name": "vianova", "start": "16:50", "end": "17:35", "hls": ["3"]}, {"name": "Tangled Hair", "start": "18:35", "end": "19:25", "hls": ["2"]}, {"name": "Sungazer", "start": "20:25", "end": "21:15", "hls": ["1"]}], "PX3 Stage": [{"name": "Codespeaker", "start": "11:00", "end": "11:30", "hls": ["3"]}, {"name": "Lemondaze", "start": "12:10", "end": "12:40", "hls": ["2"]}, {"name": "As Living Arrows", "start": "13:20", "end": "13:50", "hls": ["1", "3"]}, {"name": "The Gorge", "start": "14:30", "end": "15:15", "hls": ["1"]}, {"name": "Meryl Streek", "start": "15:55", "end": "16:40", "hls": ["2"]}, {"name": "street grease", "start": "17:40", "end": "18:25", "hls": ["1", "3"]}, {"name": "Tayne", "start": "19:30", "end": "20:15", "hls": ["2"]}, {"name": "Battlesnake", "start": "21:20", "end": "22:10", "hls": ["1"]}]}}, "Friday": {"min": 660, "max": 1440, "stages": {"Arc Stage": [{"name": "Overhead, the Albatross", "start": "11:00", "end": "11:30", "hls": ["3"]}, {"name": "Ithaca", "start": "12:10", "end": "12:40", "hls": ["1"]}, {"name": "Car Bomb", "start": "13:20", "end": "13:55", "hls": ["3"]}, {"name": "Emma Ruth Rundle", "start": "14:35", "end": "15:15", "hls": ["2"]}, {"name": "envy", "start": "15:55", "end": "16:40", "hls": ["1"]}, {"name": "Green Lung", "start": "17:35", "end": "18:25", "hls": ["1", "3"]}, {"name": "Mew", "start": "19:40", "end": "20:35", "hls": ["2"]}, {"name": "Karnivool", "start": "21:40", "end": "23:00", "hls": ["1"]}], "Yohkai Stage": [{"name": "Yoshizawa", "start": "11:35", "end": "12:05", "hls": ["1"]}, {"name": "Giant Walker", "start": "12:45", "end": "13:15", "hls": ["2"]}, {"name": "DIMSC\u00dbA", "start": "14:00", "end": "14:30", "hls": ["2"]}, {"name": "Alpha Male Tea Party", "start": "15:20", "end": "15:50", "hls": ["1"]}, {"name": "Future of the Left", "start": "16:45", "end": "17:30", "hls": ["3"]}, {"name": "Between The Buried And Me (Colors)", "start": "18:30", "end": "19:35", "hls": ["1"]}, {"name": "Maybeshewill", "start": "20:40", "end": "21:35", "hls": ["1", "3"]}, {"name": "Nordic Giants (live silent disco)", "start": "23:10", "end": "00:00", "hls": ["2"]}, {"name": "Walpurgis (Black Sabbath tribute band)", "start": "23:59", "end": "23:59", "hls": []}], "Bixler Stage": [{"name": "Mt. Onsra", "start": "11:35", "end": "12:05", "hls": ["2"]}, {"name": "Papangu", "start": "12:45", "end": "13:15", "hls": ["1"]}, {"name": "Heave Blood & Die", "start": "14:00", "end": "14:30", "hls": ["2"]}, {"name": "Coilguns", "start": "15:20", "end": "15:50", "hls": ["3"]}, {"name": "delving", "start": "16:45", "end": "17:30", "hls": ["1"]}, {"name": "We Lost the Sea (Departure Songs)", "start": "18:30", "end": "19:35", "hls": ["3"]}, {"name": "Frontierer", "start": "20:40", "end": "21:35", "hls": ["1", "3"]}], "PX3 Stage": [{"name": "Chalk Hands", "start": "11:00", "end": "11:30", "hls": ["3"]}, {"name": "Hexcut", "start": "12:10", "end": "12:40", "hls": ["3"]}, {"name": "palmeras negras", "start": "13:20", "end": "13:55", "hls": ["2"]}, {"name": "EYES", "start": "14:35", "end": "15:15", "hls": ["3"]}, {"name": "Sure", "start": "15:55", "end": "16:35", "hls": ["2"]}, {"name": "meth.", "start": "17:35", "end": "18:15", "hls": ["1", "3"]}, {"name": "VOWER", "start": "19:40", "end": "20:30", "hls": ["3"]}, {"name": "Gost", "start": "21:40", "end": "22:40", "hls": ["3"]}]}}, "Saturday": {"min": 600, "max": 1440, "stages": {"Arc Stage": [{"name": "Sugar Horse", "start": "11:00", "end": "11:30", "hls": []}, {"name": "A Swarm of the Sun", "start": "12:10", "end": "12:40", "hls": []}, {"name": "The Callous Daoboys", "start": "13:20", "end": "14:00", "hls": ["1"]}, {"name": "Sleepytime Gorilla Museum", "start": "14:40", "end": "15:25", "hls": ["1"]}, {"name": "Between The Buried And Me", "start": "16:10", "end": "17:00", "hls": ["1"]}, {"name": "Rolo Tomassi", "start": "17:55", "end": "18:45", "hls": []}, {"name": "Clown Core", "start": "19:45", "end": "20:40", "hls": ["1"]}, {"name": "Tesseract", "start": "21:40", "end": "23:00", "hls": ["1"]}], "Yohkai Stage": [{"name": "Love Rarely", "start": "11:35", "end": "12:05", "hls": []}, {"name": "Lo!", "start": "12:45", "end": "13:15", "hls": []}, {"name": "Bipolar Architectue", "start": "14:05", "end": "14:35", "hls": []}, {"name": "Dvne", "start": "15:30", "end": "16:05", "hls": ["1"]}, {"name": "Unprocessed", "start": "17:05", "end": "17:50", "hls": []}, {"name": "Adebisi Shank", "start": "18:50", "end": "19:40", "hls": ["3"]}, {"name": "God is an Astronaut", "start": "20:45", "end": "21:35", "hls": []}, {"name": "John Cxnnor (Doom Rave DJ Set- live silent disco)", "start": "23:10", "end": "00:00", "hls": []}], "Bixler Stage": [{"name": "Wren", "start": "11:35", "end": "12:05", "hls": []}, {"name": "Sometime in February", "start": "12:45", "end": "13:15", "hls": []}, {"name": "Royal Sorrow", "start": "14:05", "end": "14:35", "hls": []}, {"name": "Omo", "start": "15:30", "end": "16:05", "hls": []}, {"name": "Inter Arma", "start": "17:05", "end": "17:50", "hls": ["1"]}, {"name": "Ahab", "start": "18:50", "end": "19:40", "hls": ["3"]}, {"name": "McLusky", "start": "20:45", "end": "21:35", "hls": ["1"]}], "PX3 Stage": [{"name": "2 Promoters 1Pod", "start": "10:00", "end": "10:50", "hls": []}, {"name": "Indifferent Engine", "start": "11:00", "end": "11:30", "hls": []}, {"name": "Swamp Coffin", "start": "12:10", "end": "12:40", "hls": ["1"]}, {"name": "Burner", "start": "13:20", "end": "14:00", "hls": []}, {"name": "Boneflower", "start": "14:40", "end": "15:20", "hls": []}, {"name": "Waldo's Gift", "start": "16:10", "end": "17:00", "hls": []}, {"name": "Vincent Vocoder Voice", "start": "18:00", "end": "18:45", "hls": []}, {"name": "Kayo Dot", "start": "19:45", "end": "20:40", "hls": []}, {"name": "Vessels", "start": "21:40", "end": "22:40", "hls": []}]}}}};
+const HL_COLOURS = {"1": "#3aa76d", "2": "#000714", "3": "#7ebec4"};
+
+// same notes object and normalisation from v4
+const NOTES = {
+  "Wednesday": {
+    "hyom":"doomy droney good",
+    "god alone":"not my bag",
+    "healthy living":"faster still sounds sad",
+    "underdark":"post black emo",
+    "year of no light":"post rock",
+    "colossal squid":"banging",
+    "kalandra":"that epic norwegian band from 2 years ago when it was raining",
+    "teeth of the sea":"interesting electronic noisy stuff",
+    "slift":"yeah!",
+    "wardruna":"bit boring, might be good live",
+    "akdk live silent disco":"electro sort of thing, not arsed"
+  },
+  "Thursday": {
+    "lost in kiev":"post rock/metal not bad",
+    "codespeaker":"heavy sludge good stuff",
+    "the sad season":"something to do with sikth but not for me",
+    "the grey":"interesting chuggs, hard to tell if good",
+    "drongo":"weird. sort of thing on at atg first thing on a friday",
+    "lemondaze":"ambient shoegaze",
+    "ni":"bonkers fantomas-esq",
+    "maud the moth":"operatic, heavy with classical piano",
+    "rezn":"riffy chugfest, stonery good",
+    "as living arrows":"post hardcore, ptw/glassjaw vibes",
+    "pothamus":"sludge-y post something, ok",
+    "horrendous":"brilliant! bit of everything heavy as",
+    "we lost the sea":"ambient cinematic chill",
+    "the gorge":"proggy post hardcore, sounds good to me",
+    "lowen":"epic iranian doomy metal",
+    "snooze":"crazy sounding sound like a heavy sufjan, gutted they clash with lowen",
+    "the fall of troy":"like atdi meets ptw with boyband vocals",
+    "meryl streek":"annoying name, irish punk not my thing",
+    "pelican":"epic stoner riffs",
+    "vianova":"like britpop vapourwave with screamo",
+    "melvins":"melvins",
+    "street grease":"like atari teenage riot, nice change up",
+    "kylesa":"epic stonery doomy good",
+    "tangled hair":"janky quirky not quite doing it for me",
+    "leprous":"not for me, like a eurovision entry but not in a good way",
+    "tayne":"like a sad synthwave, not for me",
+    "arab strap":"like a limmy sketch but not funny, not entirely bad",
+    "sungazer":"adam neely crazy jazz",
+    "godspeed you black emperor":"post rock emosh-fest",
+    "battlesnake":"hahaha these are ace, perfect stupid metal brilliant",
+    "yard":"eurgh, last year i wrote \" \"electro-noise\" cool af m8\""
+  },
+  "Friday": {
+    "overhead the albatross":"crescendos of stuff, nice",
+    "chalk hands":"post hardcore standard stuff, pretty good",
+    "yoshizawa":"odd, like butthole surfers kind of wonky",
+    "mt onsra":"all a bit serious, maybe not for me",
+    "ithaca":"great - heavy metalcore with cheesy pop mixed in well",
+    "hexcut":"like a lite version of gogo penguin",
+    "giant walker":"a bit boring",
+    "papangu":"one minute silence vibes, funky and heavy like a sonic level",
+    "car bomb":"djent beatdowns",
+    "palmeras negras":"reverrrrrrrrr(b)",
+    "dimscua":"slow black metal",
+    "heave blood & die":"not for me",
+    "emma ruth rundle":"bit boring for me",
+    "eyes":"fun bouncy metallic hardcore",
+    "alpha male tea party":"atdi vibes with a cheeky edge",
+    "coilguns":"might be good, refused sort of thing",
+    "envy":"if you are gonna do slow heavy emo shoegaze do it like this with mental drums",
+    "sure":"electronic real human being type vibes",
+    "future of the left":"basically mclusky",
+    "delving":"psych jam sort of stuff - sounds good",
+    "green lung":"really good stonery doom",
+    "meth":"like botch, annoying to clash with green lung",
+    "between the buried and me":"mathcore twiddly chug :)",
+    "we lost the sea":"post-cinematic ambient, might catch the end",
+    "mew":"boring average indie rock, not my thing",
+    "vower":"i only saw a snippet last year, meant to be good",
+    "maybeshewill":"well good mathy bonkers riffs",
+    "frontierer":"pretty brutal tech metal, might be worth it",
+    "karnivool":"prog metal fun",
+    "gost":"dark synthwave. i do like it but prefer karnivool",
+    "nordic giants":"like something off a performative insurance advert that is all about 'social change'",
+    "walpurgis black sabbath tribute band":"sabbath tribute - YES"
+  },
+  "Saturday": {
+    "2 promoters 1pod":"it's a fucking podcast",
+    "sugar horse":"good riffy heavy",
+    "indifferent engine":"chaotic messy not sure if it is for me",
+    "love rarely":"janky but good vocals, well produced, nice widdly guitars",
+    "wren":"sludgey slooow",
+    "swamp coffin":"just brill",
+    "a swarm of the sun":"'sombre soundscapes' nah",
+    "lo":"prog sludge, like early mastodon very good",
+    "sometime in february":"ace math/prog/psych everything, more sonic vibes",
+    "the callous daoboys":"brilliant heavy experimental, more super heavy with boyband vocals",
+    "burner":"brutal fast metal chuggageddon",
+    "bipolar architectue":"it's black metal then it goes all epic. very well produced",
+    "royal sorrow":"really poppy prog metal, whi isn't this in the charts?",
+    "sleepytime gorilla museum":"zappa/jethro tull silly bonkers",
+    "boneflower":"post hardcore will try to tear myself from sleepytime",
+    "dvne":"trippy stoner doom sludge yeeeeeeesssss",
+    "omo":"odd quirky eccentric lo-fi art pop",
+    "waldo's gift":"experimental jazz olliolli world type thing",
+    "unprocessed":"heavily processed industrial/metalcore metal with more boyband vocals",
+    "inter arma":"heaaavvvy extreme prog sludge",
+    "rolo tomassi":"just doesn't click for me",
+    "vincent vocoder voice":"middle class emo wank",
+    "adebisi shank":"fun raucus heavy and bright all at once, dance time",
+    "ahab":"the opposite of adebesi skank, dooooom. will depend on my mood at the time",
+    "clown core":"insanity. cannot wait",
+    "kayo dot":"chilled spaced out stuff. it's not clown core",
+    "god is an astronaut":"post rock sonic atmospheric something or other",
+    "mclusky":"belligerent prangy aggy fun",
+    "tesseract":"they can play all of the notes very quickly, a bit on the sterile side but could be good",
+    "vessels":"lee malcom's band - heavy synths, good shit",
+    "john cxnnor doom rave dj set live silent disco":"fun synthwave nonsense"
+  }
+};
+
+function norm(s){
+  return s.toLowerCase().replace(/[^\w\s]+/g,'').replace(/\s+/g,' ').trim()
+    .replace(/^yeah of no light$/,'year of no light')
+    .replace(/^akdk.*$/,'akdk live silent disco')
+    .replace(/^2 promoters 1 pod$/,'2 promoters 1pod')
+    .replace(/^adebesi skank$/,'adebisi shank')
+    .replace(/^btbam$/,'between the buried and me')
+    .replace(/^tesserect$/,'tesseract')
+    .replace(/^dringo$/,'drongo')
+    .replace(/^john cxnnor.*$/,'john cxnnor doom rave dj set live silent disco')
+    .replace(/^mt\. onsra$/,'mt onsra')
+    .replace(/^lo!$/,'lo')
+    .replace(/^godspeed you! black emperor$/,'godspeed you black emperor')
+    .replace(/^walpurgis \(black sabbath tribute band\)$/,'walpurgis black sabbath tribute band');
+}
+
+const days = Object.keys(DATA.days);
+let currentDay = days[0];
+const selector = document.getElementById('selector');
+const grid = document.getElementById('grid');
+
+function minutesOf(t){ const [H,M] = t.split(':').map(Number); return H*60+M; }
+function bandNote(day, name){ const n = norm(name); return (NOTES[day] && (NOTES[day][n] || NOTES[day][name] || NOTES[day][name.toLowerCase()])) || ''; }
+function openDialog(title, note){ const d = document.getElementById('noteDialog'); document.getElementById('noteTitle').textContent = title; document.getElementById('noteBody').textContent = note || '(no note)'; d.showModal(); }
+function closeDialog(){ document.getElementById('noteDialog').close(); }
+
+function renderSelector(){
+  selector.innerHTML='';
+  days.forEach((d, i) => {
+    const btn = document.createElement('button');
+    btn.textContent = d;
+    if(i===0) btn.classList.add('active');
+    btn.onclick = () => { document.querySelectorAll('.selector button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); currentDay = d; renderGrid(); };
+    selector.appendChild(btn);
+  });
+}
+
+function renderGrid(){
+  const day = DATA.days[currentDay];
+  const stages = DATA.stages;
+  const cols = stages.length;
+  grid.style.setProperty('--cols', cols);
+  grid.innerHTML='';
+
+  const minutePX = 2;
+  const totalMin = day.max - day.min;
+  const totalH = totalMin * minutePX + 40;
+
+  const timeCol = document.createElement('div');
+  timeCol.className = 'timecol';
+  timeCol.style.height = totalH + 'px';
+  const startHour = Math.floor(day.min/60);
+  const endHour = Math.ceil(day.max/60);
+  const headT = document.createElement('div'); headT.className='stagehead'; headT.textContent='Time'; timeCol.appendChild(headT);
+  for(let h = startHour; h <= endHour; h++){
+    const y = ( (h*60 - day.min) * minutePX ) + 40;
+    const line = document.createElement('div'); line.className = 'hour'; line.style.top = y+'px';
+    const label = document.createElement('div'); label.className = 'hourlabel'; label.textContent = String(h).padStart(2,'0') + ':00';
+    label.style.top = (y-9) + 'px'; timeCol.appendChild(line); timeCol.appendChild(label);
+  }
+  grid.appendChild(timeCol);
+
+  stages.forEach(stage => {
+    const col = document.createElement('div'); col.className = 'stagecol'; col.style.height = totalH + 'px';
+    const head = document.createElement('div'); head.className='stagehead'; head.textContent = stage; col.appendChild(head);
+    const evs = day.stages[stage] || [];
+    evs.forEach(ev => {
+      const top = ((minutesOf(ev.start) - day.min) * minutePX) + 40;
+      const height = ((minutesOf(ev.end==='00:00'?'24:00':ev.end) - minutesOf(ev.start)) * minutePX);
+      const block = document.createElement('button'); block.className = 'block';
+      const lower = ev.name.toLowerCase(); if(lower==='sans froid' || lower==='thank') block.classList.add('muted');
+      const hls = ev.hls || [];
+      if(hls.length===1){
+        const c = HL_COLOURS[hls[0]] || '#152235';
+        block.style.background = c; block.style.borderColor = c;
+      }else if(hls.length>=2){
+        const c1 = HL_COLOURS[hls[0]] || '#152235';
+        const c2 = HL_COLOURS[hls[1]] || '#152235';
+        block.style.background = 'linear-gradient(135deg,'+c1+' 0%,'+c1+' 50%,'+c2+' 50%,'+c2+' 100%)';
+        block.style.borderColor = c2;
+      }
+      block.style.top = top + 'px'; block.style.height = Math.max(height, 28) + 'px';
+      block.title = ev.name + ' — ' + ev.start + '–' + ev.end;
+      block.onclick = () => openDialog(ev.name, bandNote(currentDay, ev.name));
+      const name = document.createElement('div'); name.className='name'; name.textContent = ev.name;
+      const time = document.createElement('div'); time.className='time'; time.textContent = ev.start + ' – ' + ev.end;
+      block.appendChild(name); block.appendChild(time); col.appendChild(block);
+    });
+    grid.appendChild(col);
+  });
+}
+
+renderSelector();
+renderGrid();
+</script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}</script>
+</body></html>
